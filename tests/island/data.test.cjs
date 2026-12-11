@@ -3,7 +3,9 @@
 // 方針（足す・消すときの決まり）は docs/gamebook-island-handoff.md の「テストと確認のしかた」。
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { load, richState, BAD } = require('./load.cjs');
+const fs = require('fs');
+const path = require('path');
+const { load, richState, BAD, FILE } = require('./load.cjs');
 
 const strip = h => h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 const around = t => (t.match(new RegExp('.{0,30}(' + BAD.source + ').{0,20}')) || [t])[0];
@@ -190,6 +192,10 @@ test('どの結末でも、結果画面とポストする文に変なものが�
     const text = q.get('text');
     assert.ok(text && !BAD.test(text), `${kind}: ポストする文が変: ${text}`);
     assert.equal(q.get('hashtags'), 'ゲームブック,高森藍子', `${kind}: タグ`);
+    // ポストに付けるのは結末ごとの共有ページ。ページと、そのカード画像がある
+    const page = path.join(path.dirname(FILE), 'share', kind + '.html');
+    assert.equal(q.get('url'), `https://hibohiboo.github.io/aiko/share/${kind}.html`, `${kind}: URL`);
+    assert.ok(fs.existsSync(page) && fs.existsSync(page.replace(/html$/, 'png')), `${kind}: 共有ページか画像がない（node tools/island-share-cards.cjs）`);
     assert.ok(!BAD.test(strip(h)), `${kind}: 結果画面: ${around(strip(h))}`);
   }
 });
