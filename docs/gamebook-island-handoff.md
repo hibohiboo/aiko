@@ -19,6 +19,7 @@ claude.ai の Artifact「流木の島」（https://claude.ai/artifact/JdAT3DQwKb
 |---|---|
 | `gamebook/island.html` | ゲーム本体。HTML・CSS・JS が1ファイル。直接編集する |
 | `gamebook/index.html` | 目次。「べつのお話」に貼り紙がある |
+| `gamebook/share/<結末>.html`・`.png` | 結果をポストしたときに付く、結末ごとの共有ページとカード画像。開くとゲームへ移る。`node tools/island-share-cards.cjs` で作る（結末の名前は island.html の `SHARE_CARDS`、絵は `drawCard` が正。変えたら作り直す。明朝体の日本語フォントが要る） |
 
 GitHub Pages: https://hibohiboo.github.io/aiko/island.html （master へのマージで、テストが通ったら反映）
 

@@ -100,6 +100,11 @@ main{flex:1;padding:6px 14px 96px}
 .btn{display:block;width:100%;padding:13px;border-radius:9px;border:0;background:var(--ink);color:var(--paper);font-weight:700;font-size:15px;cursor:pointer;margin-top:12px}
 .btn.sub{background:transparent;color:var(--ink);border:1px solid var(--ink)}
 .btn.share{text-align:center;text-decoration:none;background:#111;color:#fff}
+.btn.share2{text-align:center;text-decoration:none}
+.btn.share2.wait{opacity:.5;pointer-events:none}
+.sharebox{margin-top:16px}
+.sharebox img[hidden]{display:none}
+.sharebox img{display:block;width:100%;border-radius:8px;box-shadow:0 2px 8px #0002}
 .btn:active{transform:translateY(1px)}
 .btn[disabled]{background:#cbbd9c;color:#7f7258;cursor:not-allowed}
 
@@ -1548,12 +1553,85 @@ let resetArmed=false;
 function confirmReset(){if(resetArmed)return true;resetArmed=true;const b=document.getElementById('start');b.textContent='もう一度押すと、今の記録を消してはじめる';setTimeout(()=>{resetArmed=false;if(b.isConnected)b.textContent='はじめから'},3500);return false}
 
 // 結果を X（Twitter）にポストする。文は結果の要約、URL は公開しているページ、タグはゲームブックと高森藍子
-const SHARE_URL='https://hibohiboo.github.io/aiko/island.html',SHARE_TAGS=['ゲームブック','高森藍子'];
-function shareText(title,persona){
-  return['ゆるふわソロキャンアイランド','「'+title+'」 島で過ごした日数：'+S.daysSurvived+'日','今回の藍子は「'+persona+'」',
-    '見つけた場所 '+Object.keys(S.places).length+'/'+ORDER.length+'｜作ったもの '+S.stats.made.length+'｜写真 '+S.album.length+'枚'].join('\n');
+/* ---- 結果のシェア：Xのポスト（結末ごとのカード画像つきページへのリンク）と、その回の結果を描いた画像 ---- */
+const SHARE_BASE='https://hibohiboo.github.io/aiko/',SHARE_TAGS=['ゲームブック','高森藍子'];
+// 結末ごとの共有ページ（gamebook/share/）。X はここの og:image をカードとして出し、開いた人はゲームへ移る
+const SHARE_CARDS={dead:['GAME OVER','力尽きる'],return:['ENDING','おかえりなさい'],survive:['ENDING','この島で暮らしていく']};
+const shareURL=k=>SHARE_BASE+'share/'+k+'.html';
+function shareText(d){
+  return['ゆるふわソロキャンアイランド','「'+d.title+'」 島で過ごした日数：'+d.days+'日','今回の藍子は「'+d.persona+'」',d.line].join('\n');
 }
-const shareHref=(title,persona)=>'https://x.com/intent/tweet?text='+encodeURIComponent(shareText(title,persona))+'&url='+encodeURIComponent(SHARE_URL)+'&hashtags='+encodeURIComponent(SHARE_TAGS.join(','));
+const shareHref=d=>'https://x.com/intent/tweet?text='+encodeURIComponent(shareText(d))+'&url='+encodeURIComponent(shareURL(d.k))+'&hashtags='+encodeURIComponent(SHARE_TAGS.join(','));
+const CARD_W=1200,CARD_H=630,CARD_SERIF='"Hiragino Mincho ProN","Yu Mincho","YuMincho","Noto Serif JP","Noto Serif CJK JP",serif',CARD_SANS='"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Noto Sans CJK JP","Yu Gothic",sans-serif',CARD_EMOJI='"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+function svgImg(svg,w,h){
+  return new Promise(ok=>{const im=new Image();im.onload=()=>ok(im);im.onerror=()=>ok(null);
+    im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg.replace(/^<svg /,`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" `))});
+}
+function fitFont(x,t,size,max,font){let s=size;do x.font=`700 ${s}px ${font}`;while(x.measureText(t).width>max&&(s-=2)>14);}
+function wrapText(x,t,max,n){
+  const out=[];let cur='';
+  for(const ch of t){if(x.measureText(cur+ch).width>max&&!'、。」』）！？…'.includes(ch)){out.push(cur);cur=ch}else cur+=ch}
+  if(cur)out.push(cur);
+  if(out.length>n){out.length=n;out[n-1]=out[n-1].slice(0,-1)+'…'}
+  return out;
+}
+// d: {kind,title} と、その回のときは {days,persona,line,photos}。generic のときは数字を描かない（結末ごとの共有ページ用）
+async function drawCard(cv,d){
+  cv.width=CARD_W;cv.height=CARD_H;const x=cv.getContext('2d'),L=80;
+  x.fillStyle='#f3ead3';x.fillRect(0,0,CARD_W,CARD_H);
+  x.strokeStyle='#d3c39f';x.lineWidth=3;x.strokeRect(24,24,CARD_W-48,CARD_H-48);
+  const emb=await svgImg(EMBLEM,512,360);
+  if(emb)x.drawImage(emb,L,64,68,48);
+  x.textBaseline='middle';x.fillStyle='#76684f';x.font=`700 26px ${CARD_SERIF}`;x.fillText('ゆるふわソロキャンアイランド',L+84,89);
+  x.textBaseline='alphabetic';
+  x.fillStyle=d.kind==='GAME OVER'?'#c23f35':'#76684f';x.font=`700 24px ${CARD_SANS}`;const oy=d.generic?70:0;x.fillText(d.kind,L,186+oy);
+  x.fillStyle='#2a2216';fitFont(x,d.title,72,580,CARD_SERIF);x.fillText(d.title,L,262+oy);
+  if(d.generic){
+    x.fillStyle='#76684f';x.font=`500 30px ${CARD_SERIF}`;x.fillText('……おじゃまします',L,420);
+  }else{
+    x.fillStyle='#76684f';x.font=`500 22px ${CARD_SANS}`;x.fillText('島で過ごした日数',L,322);x.fillText('今回の藍子は',L,452);
+    x.fillStyle='#2a2216';x.font=`700 64px ${CARD_SERIF}`;x.fillText(String(d.days),L,396);
+    const dw=x.measureText(String(d.days)).width;x.font=`700 30px ${CARD_SERIF}`;x.fillText('日',L+dw+8,396);
+    fitFont(x,d.persona,42,580,CARD_SERIF);x.fillText(d.persona,L,506);
+    x.fillStyle='#76684f';fitFont(x,d.line,22,580,CARD_SANS);x.font=x.font.replace('700','500');x.fillText(d.line,L,566);
+  }
+  const ph=(d.photos||[]).slice(-3);
+  if(!ph.length){if(emb)x.drawImage(emb,690,150,440,309);return cv}
+  const POS=[[[925,315,-3]],[[840,300,-6],[1010,330,5]],[[815,190,-6],[1035,200,5],[925,425,-2]]][ph.length-1],sc=ph.length>2?.88:1;
+  for(let i=0;i<ph.length;i++){
+    const[cx,cy,deg]=POS[i],[icon,cap]=PHOTO[ph[i]],w=200,h=250,iw=180;
+    x.save();x.translate(cx,cy);x.rotate(deg*Math.PI/180);x.scale(sc,sc);
+    x.shadowColor='rgba(0,0,0,.18)';x.shadowBlur=14;x.shadowOffsetY=4;x.fillStyle='#fffdf7';x.fillRect(-w/2,-h/2,w,h);x.shadowColor='transparent';
+    const g=x.createLinearGradient(-iw/2,-h/2+10,iw/2,-h/2+10+iw);g.addColorStop(0,'#cfe0e8');g.addColorStop(1,'#e9dcbc');
+    x.fillStyle=g;x.fillRect(-iw/2,-h/2+10,iw,iw);
+    const ico=icon.split('+')[0],my=-h/2+10+iw/2;
+    if(ico.startsWith('svg:')){const im=await svgImg(`<svg viewBox="0 0 24 24">${SVGI[ico.slice(4)]}</svg>`,192,192);if(im)x.drawImage(im,-48,my-48,96,96)}
+    else{x.textAlign='center';x.textBaseline='middle';x.font=`88px ${CARD_EMOJI}`;x.fillText(ico,0,my+4)}
+    x.textAlign='left';x.textBaseline='alphabetic';x.fillStyle='#4a3f2d';x.font=`500 15px ${CARD_SERIF}`;
+    wrapText(x,cap,iw,2).forEach((s,j)=>x.fillText(s,-iw/2,-h/2+10+iw+24+j*20));
+    x.restore();
+  }
+  return cv;
+}
+// その回の結果の画像を作り、共有できる端末では「画像つきでシェア」、できない端末では「画像を保存」にする
+function prepareShareImage(d){
+  const a=document.getElementById('shareimg'),pv=document.getElementById('sharepv'),cv=document.createElement('canvas');
+  if(!a||!cv.getContext||!cv.toBlob){if(a)a.remove();return}
+  drawCard(cv,d).then(()=>cv.toBlob(b=>{
+    if(!b||!document.body.contains(a)){a.remove();return}
+    const url=URL.createObjectURL(b),file=new File([b],'aiko-island.png',{type:'image/png'});
+    pv.src=url;pv.hidden=false;a.classList.remove('wait');
+    let can=false;try{can=!!(navigator.canShare&&navigator.canShare({files:[file]}))}catch(e){}
+    if(can){
+      a.textContent='画像つきでシェア';a.href='#';
+      a.onclick=e=>{e.preventDefault();track('share_image',{ending:d.k,day:d.days});
+        navigator.share({files:[file],text:shareText(d)+'\n'+shareURL(d.k)+'\n'+SHARE_TAGS.map(t=>'#'+t).join(' ')}).catch(()=>{})};
+    }else{
+      a.textContent='画像を保存';a.href=url;a.download='aiko-island.png';
+      a.onclick=()=>track('save_image',{ending:d.k,day:d.days});
+    }
+  },'image/png')).catch(()=>a.remove());
+}
 function renderResult(){
   const k=S.ending;
   const bird=S.flags.birdFriend,al=S.album;
@@ -1566,13 +1644,16 @@ function renderResult(){
   const top=Object.keys(tg).sort((a,b)=>tg[b]-tg[a])[0];
   const per=max>0?PERSONA[top]:['まだ何者でもない藍子','次の島では、どんな藍子になるだろう。'];
   const placesN=Object.keys(S.places).length;
+  const sd={k,kind:E[0],title:E[1],days:S.daysSurvived,persona:per[0],photos:al,line:'見つけた場所 '+placesN+'/'+ORDER.length+'｜作ったもの '+S.stats.made.length+'｜写真 '+al.length+'枚'};
   app.innerHTML=`<div class="res"><div class="kind">${E[0]}</div><h1>${E[1]}</h1><p class="story">${esc(E[2])}</p>
   <div class="stats"><div class="big"><b>${S.daysSurvived}日</b>島で過ごした日数</div>
   <div><b>${S.stats.actions}</b>行動</div><div><b>${placesN}/${ORDER.length}</b>見つけた場所</div><div><b>${S.stats.made.length}</b>作ったもの</div>
   <div><b>${S.eps.length}</b>DASHの思い出</div><div><b>${clueN(S)}/${NCL}</b>気づいた違和感</div><div><b>${S.stats.hurts}</b>痛い目</div></div>
   <div class="persona"><div class="lbl">今回の藍子は</div><h3>${per[0]}</h3><p>${per[1]}</p>
   ${Object.keys(TAGS).map(t=>`<div class="tagbar ${t===top&&max>0?'top':''}"><span>${TAGS[t]}</span><span class="tb"><i style="width:0" data-w="${max?Math.round(tg[t]/max*100):0}"></i></span><span>${tg[t]}</span></div>`).join('')}</div>
-  <a class="btn share" id="share" href="${esc(shareHref(E[1],per[0]))}" target="_blank" rel="noopener">𝕏 結果をポストする</a>
+  <div class="sharebox"><img id="sharepv" alt="シェアする結果の画像" hidden>
+  <a class="btn share" id="share" href="${esc(shareHref(sd))}" target="_blank" rel="noopener">𝕏 結果をポストする</a>
+  <a class="btn sub share2 wait" id="shareimg">画像を準備中…</a></div>
   <div class="sec">トイカメラの写真 ${al.length}/${FILM}</div>
   ${al.length?albumHTML(al):'<p class="hint" style="text-align:left">一枚も撮らなかった。</p>'}
   ${S.eps.length?`<div class="sec">思い出したポジパDASH</div><div class="matlist">${S.eps.map(e=>`<span class="get know">📺 ${esc(EP[e][0])}</span>`).join('')}</div>`:''}
@@ -1583,6 +1664,7 @@ function renderResult(){
   <button class="btn" id="again">もう一度、島へ</button><button class="btn sub" id="totitle">タイトルへ</button></div>`;
   requestAnimationFrame(()=>requestAnimationFrame(()=>app.querySelectorAll('.tb i').forEach(i=>i.style.width=i.dataset.w+'%')));
   document.getElementById('share').onclick=()=>track('share',{ending:k,day:S.daysSurvived});
+  prepareShareImage(sd);
   document.getElementById('again').onclick=()=>{newRun();render()};
   document.getElementById('totitle').onclick=()=>{S=null;render()};
 }
