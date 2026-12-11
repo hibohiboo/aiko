@@ -99,6 +99,7 @@ main{flex:1;padding:6px 14px 96px}
 .get.place{background:var(--ok);color:#fff}
 .btn{display:block;width:100%;padding:13px;border-radius:9px;border:0;background:var(--ink);color:var(--paper);font-weight:700;font-size:15px;cursor:pointer;margin-top:12px}
 .btn.sub{background:transparent;color:var(--ink);border:1px solid var(--ink)}
+.btn.share{text-align:center;text-decoration:none;background:#111;color:#fff}
 .btn:active{transform:translateY(1px)}
 .btn[disabled]{background:#cbbd9c;color:#7f7258;cursor:not-allowed}
 
@@ -1546,6 +1547,13 @@ function renderTitle(){
 let resetArmed=false;
 function confirmReset(){if(resetArmed)return true;resetArmed=true;const b=document.getElementById('start');b.textContent='もう一度押すと、今の記録を消してはじめる';setTimeout(()=>{resetArmed=false;if(b.isConnected)b.textContent='はじめから'},3500);return false}
 
+// 結果を X（Twitter）にポストする。文は結果の要約、URL は公開しているページ、タグはゲームブックと高森藍子
+const SHARE_URL='https://hibohiboo.github.io/aiko/island.html',SHARE_TAGS=['ゲームブック','高森藍子'];
+function shareText(title,persona){
+  return['ゆるふわソロキャンアイランド','「'+title+'」 島で過ごした日数：'+S.daysSurvived+'日','今回の藍子は「'+persona+'」',
+    '見つけた場所 '+Object.keys(S.places).length+'/'+ORDER.length+'｜作ったもの '+S.stats.made.length+'｜写真 '+S.album.length+'枚'].join('\n');
+}
+const shareHref=(title,persona)=>'https://x.com/intent/tweet?text='+encodeURIComponent(shareText(title,persona))+'&url='+encodeURIComponent(SHARE_URL)+'&hashtags='+encodeURIComponent(SHARE_TAGS.join(','));
 function renderResult(){
   const k=S.ending;
   const bird=S.flags.birdFriend,al=S.album;
@@ -1564,6 +1572,7 @@ function renderResult(){
   <div><b>${S.eps.length}</b>DASHの思い出</div><div><b>${clueN(S)}/${NCL}</b>気づいた違和感</div><div><b>${S.stats.hurts}</b>痛い目</div></div>
   <div class="persona"><div class="lbl">今回の藍子は</div><h3>${per[0]}</h3><p>${per[1]}</p>
   ${Object.keys(TAGS).map(t=>`<div class="tagbar ${t===top&&max>0?'top':''}"><span>${TAGS[t]}</span><span class="tb"><i style="width:0" data-w="${max?Math.round(tg[t]/max*100):0}"></i></span><span>${tg[t]}</span></div>`).join('')}</div>
+  <a class="btn share" id="share" href="${esc(shareHref(E[1],per[0]))}" target="_blank" rel="noopener">𝕏 結果をポストする</a>
   <div class="sec">トイカメラの写真 ${al.length}/${FILM}</div>
   ${al.length?albumHTML(al):'<p class="hint" style="text-align:left">一枚も撮らなかった。</p>'}
   ${S.eps.length?`<div class="sec">思い出したポジパDASH</div><div class="matlist">${S.eps.map(e=>`<span class="get know">📺 ${esc(EP[e][0])}</span>`).join('')}</div>`:''}
@@ -1573,6 +1582,7 @@ function renderResult(){
   ${Object.keys(S.newKnow).length?`<div class="sec">今回はじめて教わったことを思い出した</div><div class="matlist">${Object.keys(S.newKnow).map(x=>`<span class="get know">📺 ${K[x][0]}</span>`).join('')}</div>`:''}
   <button class="btn" id="again">もう一度、島へ</button><button class="btn sub" id="totitle">タイトルへ</button></div>`;
   requestAnimationFrame(()=>requestAnimationFrame(()=>app.querySelectorAll('.tb i').forEach(i=>i.style.width=i.dataset.w+'%')));
+  document.getElementById('share').onclick=()=>track('share',{ending:k,day:S.daysSurvived});
   document.getElementById('again').onclick=()=>{newRun();render()};
   document.getElementById('totitle').onclick=()=>{S=null;render()};
 }

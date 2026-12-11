@@ -177,6 +177,23 @@ test('食べものの一覧がそろっている（どれも食べ方・飲み�
   assert.ok(G.SNACKS.length && G.SNACKS.every(k => !G.DRINKS.includes(k)), '夜にあさられる食べものの一覧が変');
 });
 
+test('どの結末でも、結果画面とポストする文に変なものが出ず、タグがつく', () => {
+  const { G, F, els, sb } = load();
+  for (const kind of ['dead', 'return', 'survive']) {
+    richState(G, F, { place: 'camp' });
+    require('vm').runInContext(`finish(${JSON.stringify(kind)})`, sb);
+    F.render();
+    const h = els.app.innerHTML;
+    const href = (h.match(/id="share" href="([^"]+)"/) || [])[1];
+    assert.ok(href, `${kind}: ポストするボタンがない`);
+    const q = new URL(href.replace(/&amp;/g, '&')).searchParams;
+    const text = q.get('text');
+    assert.ok(text && !BAD.test(text), `${kind}: ポストする文が変: ${text}`);
+    assert.equal(q.get('hashtags'), 'ゲームブック,高森藍子', `${kind}: タグ`);
+    assert.ok(!BAD.test(strip(h)), `${kind}: 結果画面: ${around(strip(h))}`);
+  }
+});
+
 test('昔の名前・言い回しが残っていない', () => {
   const { html } = load();
   for (const w of ['ほたる石', 'ひとつも、濡れない', '用事を何も持たずに']) assert.ok(!html.includes(w), `「${w}」が残っている`);
