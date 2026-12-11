@@ -29,12 +29,25 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url || steps.retry.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
+      # 名前に試行回数をつける。やり直し（Re-run）で前の回の成果物と同じ名前が2つになると、デプロイが止まるため
       - uses: actions/upload-pages-artifact@v3
         with:
           path: gamebook
+          name: github-pages-${{ github.run_attempt }}
+      # アップロードの直後は、GitHub 側で成果物がまだ見つからず失敗することがある。少し待って1回だけやり直す
       - id: deployment
+        continue-on-error: true
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
+      - if: steps.deployment.outcome == 'failure'
+        run: sleep 60
+      - id: retry
+        if: steps.deployment.outcome == 'failure'
+        uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
