@@ -14,7 +14,7 @@
       "command": "npx",
       "args": [
         "-y",
-        "@azure-devops/mcp",
+        "@azure-devops/mcp@2.11.1",
         "hibohiboo"
       ]
     },
@@ -26,14 +26,14 @@
       "command": "npx",
       "args": [
         "-y",
-        "@playwright/mcp@latest"
+        "@playwright/mcp@0.0.87"
       ]
     },
     "serena": {
       "command": "uvx",
       "args": [
         "--from",
-        "git+https://github.com/oraios/serena",
+        "git+https://github.com/oraios/serena@5e4f5cd173c7ff3eed37ee3f1de6c266b937c5dc",
         "serena",
         "start-mcp-server",
         "--context",
@@ -44,7 +44,7 @@
       "command": "npx",
       "args": [
         "-y",
-        "@upstash/context7-mcp@latest"
+        "@upstash/context7-mcp@4.9.11"
       ],
       "env": {
         "CONTEXT7_API_KEY": ""
@@ -53,7 +53,7 @@
     "aws-iac": {
       "command": "uvx",
       "args": [
-        "awslabs.aws-iac-mcp-server@latest"
+        "awslabs.aws-iac-mcp-server@1.0.27"
       ],
       "env": {
         "AWS_PROFILE": "default",
